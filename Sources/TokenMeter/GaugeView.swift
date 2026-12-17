@@ -1,23 +1,21 @@
 import SwiftUI
 
-/// Analog speedometer: main needle = actual model usage, rim marker = expected pace,
-/// lower sub-dial = 5-hour session usage. All values are 0–100.
+/// Analog speedometer: needle = actual usage of one limit, rim marker = expected pace.
+/// All values are 0–100.
 struct GaugeView: View, Animatable {
     var actual: Double?
-    var expected: Double
-    var session: Double?
+    /// Nil hides the pace marker and uses fixed colour zones.
+    var expected: Double?
     var title: String
     var subtitle: String
-    var sessionLabel: String
     var dimmed: Bool
 
     // Nil values animate from/to 0 but are not drawn.
-    nonisolated var animatableData: AnimatablePair<Double, AnimatablePair<Double, Double>> {
-        get { AnimatablePair(actual ?? 0, AnimatablePair(expected, session ?? 0)) }
+    nonisolated var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(actual ?? 0, expected ?? 0) }
         set {
             if actual != nil { actual = newValue.first }
-            expected = newValue.second.first
-            if session != nil { session = newValue.second.second }
+            if expected != nil { expected = newValue.second }
         }
     }
 
@@ -36,8 +34,9 @@ struct GaugeView: View, Animatable {
             drawFace(&context, center: center, radius: radius)
             drawBands(&context, center: center, radius: radius)
             drawTicks(&context, center: center, radius: radius)
-            drawSessionDial(&context, center: CGPoint(x: center.x, y: center.y + radius * 0.62), radius: radius * 0.27)
-            drawExpectedMarker(&context, center: center, radius: radius)
+            if let expected {
+                drawExpectedMarker(&context, center: center, radius: radius, expected: expected)
+            }
             drawReadout(&context, center: center, radius: radius)
             if let actual {
                 drawNeedle(&context, center: center, length: radius * 0.78, value: actual,
@@ -78,12 +77,14 @@ struct GaugeView: View, Animatable {
     }
 
     /// Zones relative to pace: green up to expected, amber to expected+10, red beyond.
+    /// Without a pace: green to 70, amber to 90, red beyond.
     private func drawBands(_ context: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
         let bandRadius = radius * 0.86
-        let amberEnd = min(expected + 10, 100)
+        let greenEnd = expected ?? 70
+        let amberEnd = expected.map { min($0 + 10, 100) } ?? 90
         let zones: [(Double, Double, Color)] = [
-            (0, expected, greenBand),
-            (expected, amberEnd, amberBand),
+            (0, greenEnd, greenBand),
+            (greenEnd, amberEnd, amberBand),
             (amberEnd, 100, redBand),
         ]
         for (from, to, color) in zones where to > from {
@@ -113,7 +114,8 @@ struct GaugeView: View, Animatable {
         }
     }
 
-    private func drawExpectedMarker(_ context: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
+    private func drawExpectedMarker(_ context: inout GraphicsContext, center: CGPoint, radius: CGFloat,
+                                    expected: Double) {
         let angle = Self.angle(for: expected)
         // Thin ghost needle.
         var ghost = Path()
@@ -148,32 +150,6 @@ struct GaugeView: View, Animatable {
         context.draw(
             Text(subtitle).font(.system(size: radius * 0.065)).foregroundStyle(mutedInk),
             at: CGPoint(x: center.x, y: center.y - radius * 0.2))
-    }
-
-    private func drawSessionDial(_ context: inout GraphicsContext, center: CGPoint, radius: CGFloat) {
-        // Upper half-circle, 180° → 360°.
-        var arc = Path()
-        arc.addArc(center: center, radius: radius, startAngle: .degrees(180), endAngle: .degrees(360), clockwise: false)
-        context.stroke(arc, with: .color(rimColor), lineWidth: 2)
-        for value in stride(from: 0, through: 100, by: 25) {
-            let angle = Self.angle(for: Double(value), start: 180, sweep: 180)
-            var tick = Path()
-            tick.move(to: Self.point(center, radius * 0.8, angle))
-            tick.addLine(to: Self.point(center, radius, angle))
-            context.stroke(tick, with: .color(mutedInk), lineWidth: 1)
-        }
-        if let session {
-            let angle = Self.angle(for: session, start: 180, sweep: 180)
-            var needle = Path()
-            needle.move(to: center)
-            needle.addLine(to: Self.point(center, radius * 0.9, angle))
-            context.stroke(needle, with: .color(Color.accentColor.opacity(dimmed ? 0.4 : 1)),
-                           style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-        }
-        drawHub(&context, center: center, radius: radius * 0.1)
-        context.draw(
-            Text(sessionLabel).font(.system(size: max(radius * 0.26, 8))).foregroundStyle(mutedInk),
-            at: CGPoint(x: center.x, y: center.y + radius * 0.35))
     }
 
     private func drawNeedle(_ context: inout GraphicsContext, center: CGPoint, length: CGFloat,

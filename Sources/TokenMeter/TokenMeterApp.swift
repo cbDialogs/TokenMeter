@@ -4,41 +4,39 @@ import SwiftUI
 @main
 struct TokenMeterApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    @State private var usage = UsageService()
 
     var body: some Scene {
-        Window("TokenMeter", id: "meter") {
-            ContentView()
-                .environment(usage)
-                .background(.regularMaterial)
-        }
-        .windowLevel(.floating)
-        .windowStyle(.hiddenTitleBar)
-        .windowResizability(.contentSize)
-        .windowBackgroundDragBehavior(.enabled)
-        .defaultSize(width: 300, height: 330)
-        .commands {
-            CommandGroup(after: .newItem) {
-                Button("Refresh") { usage.refresh() }
-                    .keyboardShortcut("r")
-            }
-        }
-
+        // The meter itself is an AppKit window owned by MeterWindowController.
         Settings {
             SettingsView()
-                .environment(usage)
+                .environment(appDelegate.usage)
+                .environment(appDelegate.meter)
         }
-        // Same level as the meter, or it would open behind it.
-        .windowLevel(.floating)
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button("Refresh") { appDelegate.usage.refresh() }
+                    .keyboardShortcut("r")
+                Button(appDelegate.meter.isMoving ? "Done Moving" : "Move Meter") {
+                    appDelegate.meter.toggleMoving()
+                }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
+            }
+        }
     }
 }
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    let usage = UsageService()
+    private(set) lazy var meter = MeterWindowController(usage: usage)
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Needed when launched via `swift run` (no bundle), harmless in the .app.
         NSApp.setActivationPolicy(.regular)
-        NSApp.activate()
+        meter.show()
+        usage.start()
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    // The meter never closes, and closing Settings must not quit the app.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

@@ -26,6 +26,7 @@ final class UsageService {
     private(set) var sessionPercent: Double?
     private(set) var sessionResetsAt: Date?
     private(set) var weeklyAllPercent: Double?
+    private(set) var weeklyAllResetsAt: Date?
     private(set) var lastUpdated: Date?
     private(set) var errorMessage: String?
     private(set) var isLoading = false
@@ -127,6 +128,7 @@ final class UsageService {
         sessionPercent = usage.session?.percent
         sessionResetsAt = usage.session?.resetsAt
         weeklyAllPercent = usage.weeklyAll?.percent
+        weeklyAllResetsAt = usage.weeklyAll?.resetsAt
         lastUpdated = Date()
     }
 

@@ -25,6 +25,7 @@ struct UsageModelsTests {
         let usage = try JSONDecoder().decode(UsageResponse.self, from: Data(sample.utf8))
         #expect(usage.session?.percent == 0)
         #expect(usage.weeklyAll?.percent == 32)
+        #expect(usage.weeklyAll?.resetsAt == Date(timeIntervalSince1970: 1790517600))
         #expect(usage.weeklyScoped(model: "Fable")?.percent == 55)
         #expect(usage.weeklyScoped(model: "Opus") == nil)
         #expect(usage.session?.resetsAt == Date(timeIntervalSince1970: 1790270400))

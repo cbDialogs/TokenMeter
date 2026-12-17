@@ -1,60 +1,87 @@
 import SwiftUI
 
+/// Three equal gauges, one over the other: Fable weekly, all-models weekly, 5-hour session.
 struct ContentView: View {
     @Environment(UsageService.self) private var usage
+    @Environment(MeterWindowController.self) private var meter
+    @AppStorage(PaceCalculator.resetWeekdayKey) private var resetWeekday = PaceCalculator.defaultResetWeekday
 
     var body: some View {
         // Re-evaluate the expected pace every minute.
         TimelineView(.everyMinute) { timeline in
-            let expected = PaceCalculator.expectedPercent(at: timeline.date)
+            let expected = PaceCalculator.expectedPercent(at: timeline.date, resetWeekday: resetWeekday)
+            let pace = "pace \(Int(expected.rounded()))%"
+            let dimmed = usage.errorMessage != nil
             VStack(spacing: 6) {
                 GaugeView(
                     actual: usage.modelPercent,
                     expected: expected,
-                    session: usage.sessionPercent,
                     title: "\(UsageService.modelName) weekly",
-                    subtitle: "pace \(Int(expected.rounded()))%" + resetText(usage.modelResetsAt, prefix: " · resets "),
-                    sessionLabel: sessionLabel,
-                    dimmed: usage.errorMessage != nil
+                    subtitle: pace + resetText(usage.modelResetsAt, prefix: " · resets "),
+                    dimmed: dimmed
                 )
-                .animation(.spring(duration: 0.8, bounce: 0.3), value: usage.modelPercent)
-                .animation(.spring(duration: 0.8, bounce: 0.3), value: usage.sessionPercent)
-                .animation(.easeInOut(duration: 0.8), value: expected)
-
+                GaugeView(
+                    actual: usage.weeklyAllPercent,
+                    expected: expected,
+                    title: "All models weekly",
+                    subtitle: pace + resetText(usage.weeklyAllResetsAt, prefix: " · resets "),
+                    dimmed: dimmed
+                )
+                GaugeView(
+                    actual: usage.sessionPercent,
+                    expected: nil,
+                    title: "Session",
+                    subtitle: resetText(usage.sessionResetsAt, prefix: "resets "),
+                    dimmed: dimmed
+                )
                 statusLine
             }
-            .padding(12)
+            .animation(.spring(duration: 0.8, bounce: 0.3), value: usage.modelPercent)
+            .animation(.spring(duration: 0.8, bounce: 0.3), value: usage.weeklyAllPercent)
+            .animation(.spring(duration: 0.8, bounce: 0.3), value: usage.sessionPercent)
+            .animation(.easeInOut(duration: 0.8), value: expected)
+            .padding(10)
         }
-        .frame(minWidth: 240, idealWidth: 300, minHeight: 270, idealHeight: 330)
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) { usage.refresh() }
-        .help("Double-click or ⌘R to refresh")
-        .onAppear { usage.start() }
-    }
-
-    private var sessionLabel: String {
-        let percent = usage.sessionPercent.map { "\(Int($0.rounded()))%" } ?? "--"
-        return "Session \(percent)" + resetText(usage.sessionResetsAt, prefix: " · ")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background {
+            // Fully transparent pixels let clicks through, so give the drag something to hold.
+            if meter.isMoving {
+                RoundedRectangle(cornerRadius: 16).fill(Color.accentColor.opacity(0.15))
+            }
+        }
+        .overlay {
+            if meter.isMoving {
+                RoundedRectangle(cornerRadius: 16)
+                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            }
+        }
     }
 
     @ViewBuilder private var statusLine: some View {
         Group {
-            if usage.isRefreshingLogin {
+            if meter.isMoving {
+                Text("Drag to move · ⇧⌘M when done")
+                    .foregroundStyle(Color.accentColor)
+            } else if usage.isRefreshingLogin {
                 Label("Renewing Claude Code login…", systemImage: "arrow.clockwise")
                     .foregroundStyle(.secondary)
             } else if let error = usage.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             } else {
-                let all = usage.weeklyAllPercent.map { "Weekly (all) \(Int($0.rounded()))%" } ?? "Weekly (all) --"
-                let updated = usage.lastUpdated.map { " · updated \($0.formatted(date: .omitted, time: .shortened))" } ?? ""
-                Text(usage.isLoading && usage.lastUpdated == nil ? "Loading…" : all + updated)
+                let updated = usage.lastUpdated.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" }
+                Text(updated ?? (usage.isLoading ? "Loading…" : "--"))
                     .foregroundStyle(.secondary)
             }
         }
         .font(.caption)
-        .lineLimit(1)
-        .truncationMode(.middle)
+        .lineLimit(2)
+        .multilineTextAlignment(.center)
+        .minimumScaleFactor(0.7)
+        // The window is transparent, so the text needs its own backing over the wallpaper.
+        .padding(.horizontal, 8)
+        .padding(.vertical, 2)
+        .background(.regularMaterial, in: Capsule())
     }
 
     private func resetText(_ date: Date?, prefix: String) -> String {
