@@ -13,8 +13,8 @@ A small native macOS app that shows your Claude Code usage as an analog speedome
 | **Top gauge** | Actual Fable weekly usage, from Anthropic |
 | **Middle gauge** | Actual weekly usage across all models (the limit Opus and Sonnet count against) |
 | **Bottom gauge** | Current 5-hour session usage and when it resets |
-| **Red needle** and big number | The actual usage for that gauge |
-| **Triangle marker** and dashed line | Where you *should* be based on the work week, the same on both weekly gauges |
+| **Blue needle** and big number | The actual usage for that gauge |
+| **Blue triangle marker** and dashed line | Where you *should* be based on the work week, the same on both weekly gauges |
 | **Colored arc** | Green up to pace, amber up to 10 points over, red beyond that. The session gauge has no pace: green to 70%, amber to 90%, red beyond |
 | **Status line** | The time of the last update, or what went wrong |
 

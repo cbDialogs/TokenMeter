@@ -61,27 +61,30 @@ struct ContentView: View {
         Group {
             if meter.isMoving {
                 Text("Drag to move · ⇧⌘M when done")
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Brass.ink)
             } else if usage.isRefreshingLogin {
                 Label("Renewing Claude Code login…", systemImage: "arrow.clockwise")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brass.ink)
             } else if let error = usage.errorMessage {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Brass.warning)
             } else {
                 let updated = usage.lastUpdated.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" }
                 Text(updated ?? (usage.isLoading ? "Loading…" : "--"))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Brass.ink)
             }
         }
         .font(.caption)
         .lineLimit(2)
         .multilineTextAlignment(.center)
         .minimumScaleFactor(0.7)
-        // The window is transparent, so the text needs its own backing over the wallpaper.
-        .padding(.horizontal, 8)
+        // The window is transparent, so the text sits on its own brass plaque over the wallpaper.
+        .padding(.horizontal, 10)
         .padding(.vertical, 2)
-        .background(.regularMaterial, in: Capsule())
+        .background(
+            LinearGradient(colors: [Brass.highlight, Brass.light, Brass.mid], startPoint: .top, endPoint: .bottom),
+            in: Capsule())
+        .overlay(Capsule().strokeBorder(Brass.dark, lineWidth: 1))
     }
 
     private func resetText(_ date: Date?, prefix: String) -> String {
